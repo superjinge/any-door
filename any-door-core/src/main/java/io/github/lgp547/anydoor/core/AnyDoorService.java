@@ -100,6 +100,7 @@ public class AnyDoorService {
     
     private static Object handleAndRun(AnyDoorRunDto anyDoorDto, Method method, Object bean, Runnable startRun, Runnable endRun, String content, String methodName) {
         AnyDoorHandlerMethod handlerMethod = new AnyDoorHandlerMethod(bean, method);
+        handlerMethod.setMdcTrace(Boolean.TRUE.equals(anyDoorDto.getEnableMdcTrace()), anyDoorDto.getMdcTraceKey());
         
         Integer num = anyDoorDto.getNum();
         List<Map<String, Object>> contentMaps;

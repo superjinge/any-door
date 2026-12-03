@@ -42,7 +42,7 @@ public class AnyDoorPerformed {
 
 
         if (method.parameterTypeNames().isEmpty()) {
-            String jsonDtoStr = getJsonDtoStr(project, method.className(), method.methodName(), method.parameterTypeNames(), "{}", !service.enableAsyncExecute, null);
+            String jsonDtoStr = getJsonDtoStr(project, method.className(), method.methodName(), method.parameterTypeNames(), "{}", service, null);
             openAnyDoor(project, jsonDtoStr, service, openExcConsumer);
             okAction.run();
         } else {
@@ -64,7 +64,7 @@ public class AnyDoorPerformed {
                     text = JsonUtil.transformedKey(text, method.parameterNameTransformer());
                 }
                 text = JsonUtil.compressJson(text);
-                String jsonDtoStr = getJsonDtoStr(project, method.className(), method.methodName(), method.parameterTypeNames(), text, !service.enableAsyncExecute, paramCacheDto);
+                String jsonDtoStr = getJsonDtoStr(project, method.className(), method.methodName(), method.parameterTypeNames(), text, service, paramCacheDto);
                 openAnyDoor(project, jsonDtoStr, service, openExcConsumer);
             });
             dialog.show();
@@ -108,7 +108,7 @@ public class AnyDoorPerformed {
             if (method.interfaceType()) {
                 text = JsonUtil.transformedKey(text, method.parameterNameTransformer());
             }
-            String jsonDtoStr = getJsonDtoStr(project, method.className(), method.methodName(), method.parameterTypeNames(), text, !service.enableAsyncExecute, paramCacheDto);
+            String jsonDtoStr = getJsonDtoStr(project, method.className(), method.methodName(), method.parameterTypeNames(), text, service, paramCacheDto);
             openAnyDoor(project, jsonDtoStr, service, (url, e) -> NotifierUtil.notifyError(project, "call " + url + " error [ " + e.getMessage() + " ]"));
         });
         mainUI.show();
@@ -125,24 +125,35 @@ public class AnyDoorPerformed {
     }
 
     @NotNull
-    private static String getJsonDtoStr(Project project, String className, String methodName, List<String> paramTypeNameList, String content, boolean isSync, @Nullable ParamCacheDto paramCacheDto) {
-        JsonObject jsonObjectReq = new JsonObject();
-        jsonObjectReq.addProperty("content", content);
-        jsonObjectReq.addProperty("methodName", methodName);
-        jsonObjectReq.addProperty("className", className);
-        jsonObjectReq.addProperty("sync", isSync);
-        if (paramCacheDto != null) {
-            jsonObjectReq.addProperty("num", paramCacheDto.getRunNum());
-            jsonObjectReq.addProperty("concurrent", paramCacheDto.getConcurrent());
-        }
-        jsonObjectReq.add("parameterTypes", JsonUtil.toJsonArray(paramTypeNameList));
+    private static String getJsonDtoStr(Project project, String className, String methodName, List<String> paramTypeNameList, String content, AnyDoorSettingsState service, @Nullable ParamCacheDto paramCacheDto) {
+        JsonObject jsonObjectReq = buildJsonDtoObject(project.getBasePath(), className, methodName, paramTypeNameList, content, service, paramCacheDto);
 
         String anyDoorJarPath = ImportNewUtil.getPluginLibPath(AnyDoorInfo.ANY_DOOR_JAR);
         String dependenceJarFilePath = ImportNewUtil.getPluginAgentPath(AnyDoorInfo.ANY_DOOR_ALL_DEPENDENCE_JAR);
         String anyDoorCommonJarPath = ImportNewUtil.getPluginLibPath(AnyDoorInfo.ANY_DOOR_COMMON_JAR);
         jsonObjectReq.add("jarPaths", JsonUtil.toJsonArray(List.of(anyDoorJarPath, dependenceJarFilePath, anyDoorCommonJarPath)));
-        jsonObjectReq.addProperty("projectBasePath", project.getBasePath());
         return jsonObjectReq.toString();
+    }
+
+    @NotNull
+    public static JsonObject buildJsonDtoObject(@Nullable String projectBasePath, String className, String methodName, List<String> paramTypeNameList, String content, AnyDoorSettingsState service, @Nullable ParamCacheDto paramCacheDto) {
+        JsonObject jsonObjectReq = new JsonObject();
+        jsonObjectReq.addProperty("content", content);
+        jsonObjectReq.addProperty("methodName", methodName);
+        jsonObjectReq.addProperty("className", className);
+        jsonObjectReq.addProperty("sync", !service.enableAsyncExecute);
+        boolean enableMdcTrace = Boolean.TRUE.equals(service.enableMdcTrace);
+        jsonObjectReq.addProperty("enableMdcTrace", enableMdcTrace);
+        if (enableMdcTrace) {
+            jsonObjectReq.addProperty("mdcTraceKey", service.resolveMdcTraceKey());
+        }
+        if (paramCacheDto != null) {
+            jsonObjectReq.addProperty("num", paramCacheDto.getRunNum());
+            jsonObjectReq.addProperty("concurrent", paramCacheDto.getConcurrent());
+        }
+        jsonObjectReq.add("parameterTypes", JsonUtil.toJsonArray(paramTypeNameList));
+        jsonObjectReq.addProperty("projectBasePath", projectBasePath);
+        return jsonObjectReq;
     }
 
 

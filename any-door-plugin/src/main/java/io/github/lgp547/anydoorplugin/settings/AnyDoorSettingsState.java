@@ -40,6 +40,12 @@ public class AnyDoorSettingsState implements PersistentStateComponent<AnyDoorSet
 
     public String dataFileDir = "/.idea/any-door-data/";
 
+    public static final String DEFAULT_MDC_TRACE_KEY = "traceId";
+
+    public Boolean enableMdcTrace = false;
+
+    public String mdcTraceKey = DEFAULT_MDC_TRACE_KEY;
+
     @Nullable
     @Override
     public AnyDoorSettingsState getState() {
@@ -91,6 +97,13 @@ public class AnyDoorSettingsState implements PersistentStateComponent<AnyDoorSet
 
     public void updateRunProjectEnum(boolean selectJavaAttach) {
         runProjectStrategy = selectJavaAttach ? 100 : 200;
+    }
+
+    public String resolveMdcTraceKey() {
+        if (mdcTraceKey == null || mdcTraceKey.trim().isEmpty()) {
+            return DEFAULT_MDC_TRACE_KEY;
+        }
+        return mdcTraceKey.trim();
     }
 
 //    public boolean updateDependence(String newName, String newVersion) {

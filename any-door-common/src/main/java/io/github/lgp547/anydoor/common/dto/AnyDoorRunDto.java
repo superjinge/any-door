@@ -54,6 +54,10 @@ public class AnyDoorRunDto {
     
     private String projectBasePath;
     
+    private Boolean enableMdcTrace;
+    
+    private String mdcTraceKey;
+    
     public String getClassName() {
         return className;
     }
@@ -126,6 +130,22 @@ public class AnyDoorRunDto {
         this.projectBasePath = projectBasePath;
     }
     
+    public Boolean getEnableMdcTrace() {
+        return enableMdcTrace;
+    }
+    
+    public void setEnableMdcTrace(Boolean enableMdcTrace) {
+        this.enableMdcTrace = enableMdcTrace;
+    }
+    
+    public String getMdcTraceKey() {
+        return mdcTraceKey;
+    }
+    
+    public void setMdcTraceKey(String mdcTraceKey) {
+        this.mdcTraceKey = mdcTraceKey;
+    }
+    
     public void verify() {
         Assert.notNull(className, "className is required");
         Assert.notNull(methodName, "methodName is required");
@@ -147,6 +167,8 @@ public class AnyDoorRunDto {
                 ", concurrent=" + concurrent +
                 ", jarPaths=" + jarPaths +
                 ", projectBasePath='" + projectBasePath + '\'' +
+                ", enableMdcTrace=" + enableMdcTrace +
+                ", mdcTraceKey='" + mdcTraceKey + '\'' +
                 '}';
     }
     

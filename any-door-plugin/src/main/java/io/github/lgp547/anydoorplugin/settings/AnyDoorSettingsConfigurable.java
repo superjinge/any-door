@@ -50,6 +50,8 @@ public class AnyDoorSettingsConfigurable implements Configurable {
 //                !mySettingsComponent.getDependenceVersion().equals(settings.dependenceVersion) ||
                 !mySettingsComponent.getEnableAsyncExecute().equals(settings.enableAsyncExecute) ||
                 !mySettingsComponent.getEnableNewUI().equals(settings.enableNewUI) ||
+                !mySettingsComponent.getEnableMdcTrace().equals(Boolean.TRUE.equals(settings.enableMdcTrace)) ||
+                !mySettingsComponent.getMdcTraceKey().equals(settings.resolveMdcTraceKey()) ||
                 !mySettingsComponent.getProjectPid().equals(String.valueOf(settings.pid)) ||
                 !mySettingsComponent.isSelectJavaAttach().equals(settings.isSelectJavaAttach()) ||
                 !mySettingsComponent.getMvcAddress().equals(settings.mvcAddress) ||
@@ -65,6 +67,8 @@ public class AnyDoorSettingsConfigurable implements Configurable {
         settings.pid = NumberUtils.toLong(mySettingsComponent.getProjectPid(), settings.pid);
         settings.enableAsyncExecute = mySettingsComponent.getEnableAsyncExecute();
         settings.enableNewUI = mySettingsComponent.getEnableNewUI();
+        settings.enableMdcTrace = mySettingsComponent.getEnableMdcTrace();
+        settings.mdcTraceKey = mySettingsComponent.getMdcTraceKey();
 //        if (!settings.updateDependence(mySettingsComponent.getDependenceNames(), mySettingsComponent.getDependenceVersion())) {
 //            mySettingsComponent.setDependenceVersion(settings.dependenceVersion);
 //        }
@@ -80,6 +84,8 @@ public class AnyDoorSettingsConfigurable implements Configurable {
         AnyDoorSettingsState settings = project.getService(AnyDoorSettingsState.class);
         mySettingsComponent.setEnableAsyncExecute(settings.enableAsyncExecute);
         mySettingsComponent.setEnableNewUI(settings.enableNewUI);
+        mySettingsComponent.setEnableMdcTrace(Boolean.TRUE.equals(settings.enableMdcTrace));
+        mySettingsComponent.setMdcTraceKey(settings.resolveMdcTraceKey());
 //        mySettingsComponent.setDependenceVersion(settings.dependenceVersion);
 //        mySettingsComponent.setDependenceNames(settings.dependenceName);
         mySettingsComponent.setProjectPid(String.valueOf(settings.pid));

@@ -34,13 +34,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 
 public class AnyDoorHandlerMethod extends HandlerMethod {
     
+    private static final String DEFAULT_MDC_TRACE_KEY = "traceId";
+    
+    private boolean enableMdcTrace;
+    
+    private String mdcTraceKey;
+    
     public AnyDoorHandlerMethod(Object bean, Method method) {
         super(bean, method);
+    }
+    
+    public void setMdcTrace(boolean enableMdcTrace, String mdcTraceKey) {
+        this.enableMdcTrace = enableMdcTrace;
+        this.mdcTraceKey = mdcTraceKey;
     }
     
     public CompletableFuture<Object> invokeAsync(Runnable startRun, Map<String, Object> contentMap) {
@@ -117,6 +129,7 @@ public class AnyDoorHandlerMethod extends HandlerMethod {
         if (targetClassLoader == null) {
             targetClassLoader = bean.getClass().getClassLoader();
         }
+        MdcTraceContext mdcTraceContext = null;
         try {
             if (targetClassLoader != null) {
                 Thread.currentThread().setContextClassLoader(targetClassLoader);
@@ -125,6 +138,13 @@ public class AnyDoorHandlerMethod extends HandlerMethod {
                 startRun.run();
             } catch (Exception e) {
                 e.printStackTrace();
+            }
+            if (enableMdcTrace) {
+                ClassLoader mdcClassLoader = targetClassLoader != null ? targetClassLoader : originClassLoader;
+                if (mdcClassLoader == null) {
+                    mdcClassLoader = ClassLoader.getSystemClassLoader();
+                }
+                mdcTraceContext = injectMdcTrace(mdcClassLoader, mdcTraceKey);
             }
             if (bean instanceof Proxy) {
                 InvocationHandler invocationHandler = Proxy.getInvocationHandler(bean);
@@ -151,7 +171,58 @@ public class AnyDoorHandlerMethod extends HandlerMethod {
                 throw new RuntimeException(e);
             }
         } finally {
+            if (mdcTraceContext != null) {
+                mdcTraceContext.restore();
+            }
             Thread.currentThread().setContextClassLoader(originClassLoader);
+        }
+    }
+    
+    private static MdcTraceContext injectMdcTrace(ClassLoader mdcClassLoader, String rawKey) {
+        try {
+            String key = (rawKey == null || rawKey.trim().isEmpty()) ? DEFAULT_MDC_TRACE_KEY : rawKey.trim();
+            Class<?> mdcClass = Class.forName("org.slf4j.MDC", true, mdcClassLoader);
+            Method getMethod = mdcClass.getMethod("get", String.class);
+            Method putMethod = mdcClass.getMethod("put", String.class, String.class);
+            Method removeMethod = mdcClass.getMethod("remove", String.class);
+            
+            Object existingObj = getMethod.invoke(null, key);
+            String previousValue = existingObj == null ? null : existingObj.toString();
+            if (previousValue != null && !previousValue.isEmpty()) {
+                return null;
+            }
+            
+            String traceId = "anydoor-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+            putMethod.invoke(null, key, traceId);
+            System.out.println("any-door mdc " + key + "=" + traceId);
+            return new MdcTraceContext(putMethod, removeMethod, key, previousValue);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+    
+    private static final class MdcTraceContext {
+        private final Method putMethod;
+        private final Method removeMethod;
+        private final String key;
+        private final String previousValue;
+        
+        private MdcTraceContext(Method putMethod, Method removeMethod, String key, String previousValue) {
+            this.putMethod = putMethod;
+            this.removeMethod = removeMethod;
+            this.key = key;
+            this.previousValue = previousValue;
+        }
+        
+        private void restore() {
+            try {
+                if (previousValue == null) {
+                    removeMethod.invoke(null, key);
+                } else {
+                    putMethod.invoke(null, key, previousValue);
+                }
+            } catch (Throwable ignored) {
+            }
         }
     }
     

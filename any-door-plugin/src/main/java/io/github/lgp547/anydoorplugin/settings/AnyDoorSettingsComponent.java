@@ -33,6 +33,10 @@ public class AnyDoorSettingsComponent {
 
     private final JBCheckBox enableNewUI= new JBCheckBox();
 
+    private final JBCheckBox enableMdcTrace = new JBCheckBox();
+
+    private final JBTextField mdcTraceKey = new JBTextField();
+
     private final JBTextField projectPid = new JBTextField();
 
 //    private final ComboBox<String> dependenceNames = new ComboBox<>();
@@ -90,6 +94,8 @@ public class AnyDoorSettingsComponent {
         myMainPanel = FormBuilder.createFormBuilder()
                 .addLabeledComponent(new JBLabel("Enable async execute:"), enableAsyncExecute)
                 .addLabeledComponent(new JBLabel("Enable new UI:"), enableNewUI)
+                .addLabeledComponent(new JBLabel("Enable MDC traceId:"), enableMdcTrace)
+                .addLabeledComponent(new JBLabel("MDC traceId key:"), mdcTraceKey)
                 .addLabeledComponent(new JBLabel("Param data save path:"), runProjectModePanel4)
                 .addComponent(runProjectModePanel3)
                 .addSeparator()
@@ -138,6 +144,11 @@ public class AnyDoorSettingsComponent {
         dataFileDir.setText(settings.dataFileDir);
         dataFileDir.setToolTipText("Customize based on project path");
 
+        mdcTraceKey.setText(settings.resolveMdcTraceKey());
+        mdcTraceKey.setToolTipText("Custom SLF4J MDC key (default: traceId)");
+        enableMdcTrace.addActionListener(e -> mdcTraceKey.setEnabled(enableMdcTrace.isSelected()));
+        setEnableMdcTrace(Boolean.TRUE.equals(settings.enableMdcTrace));
+
         projectBasePath.setText(project.getBasePath());
         projectBasePath.setEditable(false);
         projectBasePath.setToolTipText("project base path");
@@ -165,6 +176,24 @@ public class AnyDoorSettingsComponent {
 
     public void setEnableNewUI(boolean newStatus) {
         enableNewUI.setSelected(newStatus);
+    }
+
+    public Boolean getEnableMdcTrace() {
+        return enableMdcTrace.isSelected();
+    }
+
+    public void setEnableMdcTrace(boolean newStatus) {
+        enableMdcTrace.setSelected(newStatus);
+        mdcTraceKey.setEnabled(newStatus);
+    }
+
+    public String getMdcTraceKey() {
+        String text = mdcTraceKey.getText();
+        return StringUtils.isBlank(text) ? AnyDoorSettingsState.DEFAULT_MDC_TRACE_KEY : text.trim();
+    }
+
+    public void setMdcTraceKey(String key) {
+        mdcTraceKey.setText(StringUtils.isBlank(key) ? AnyDoorSettingsState.DEFAULT_MDC_TRACE_KEY : key.trim());
     }
 
     //    @NotNull

@@ -46,10 +46,10 @@ public class VmUtil {
                     }
                 }
             } catch (AgentLoadException agentLoadException) {
-                if ("0".equals(agentLoadException.getMessage())) {
+                if (isIgnorableAgentLoadException(agentLoadException)) {
                     log.warn("jdk higher version attach lower version, can ignore");
                 } else {
-                    log.error("attachAsync error [pid:{} jarFilePath:{} param:{} errMsg:{}]", pid, jarFilePath, agentParam, agentLoadException.getMessage());
+                    log.error(String.format("attachAsync error [pid:%s jarFilePath:%s param:%s errMsg:%s]", pid, jarFilePath, agentParam, agentLoadException.getMessage()));
                     errHandle.accept(pidProcess, agentLoadException);
                 }
             } catch (Exception e) {
@@ -64,6 +64,14 @@ public class VmUtil {
                 }
             }
         });
+    }
+
+    public static boolean isIgnorableAgentLoadException(AgentLoadException e) {
+        if (e == null || e.getMessage() == null) {
+            return false;
+        }
+        String msg = e.getMessage().trim();
+        return "0".equals(msg) || msg.endsWith(": 0");
     }
 
     /**

@@ -79,6 +79,7 @@ public class AnyDoorService {
             return null;
         }
         
+        ClassLoader originClassLoader = Thread.currentThread().getContextClassLoader();
         try {
             Thread.currentThread().setContextClassLoader(AnyDoorService.class.getClassLoader());
             return doRun(JsonUtil.toJavaBean(anyDoorDtoStr, AnyDoorRunDto.class), method, bean, startRun, endRun);
@@ -86,6 +87,8 @@ public class AnyDoorService {
             System.err.println("anyDoorService run exception. param [" + anyDoorDtoStr + "]");
             Optional.ofNullable(throwable.getCause()).map(Throwable::getCause).map(Throwable::getCause).orElse(throwable).printStackTrace();
             return null;
+        } finally {
+            Thread.currentThread().setContextClassLoader(originClassLoader);
         }
     }
     

@@ -16,6 +16,21 @@ public class RuntimeUtil {
         return first.map(s -> StringUtils.substringBefore(s, " ")).orElse("");
     }
 
+    public static String getTomcatPid(String basePath) {
+        return parseTomcatPidFromJps(exec(basePath + "jps"));
+    }
+
+    public static String parseTomcatPidFromJps(String jpsOutput) {
+        if (StringUtils.isBlank(jpsOutput)) {
+            return "";
+        }
+        Optional<String> first = Arrays.stream(jpsOutput.split("\n"))
+                .map(String::trim)
+                .filter(item -> StringUtils.endsWithIgnoreCase(item, "Bootstrap"))
+                .findFirst();
+        return first.map(s -> StringUtils.substringBefore(s, " ")).orElse("");
+    }
+
     public static String exec(String cmd) {
         if (StringUtils.isEmpty(cmd)) {
             throw new NullPointerException("Command is empty !");

@@ -36,6 +36,10 @@ import java.net.URLClassLoader;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 public class AnyDoorAttach {
     
@@ -73,7 +77,7 @@ public class AnyDoorAttach {
         AnyDoorVmToolUtils.init();
         
         try (AnyDoorClassloader anyDoorClassloader = new AnyDoorClassloader(anyDoorRunDto.getJarPaths())) {
-            Class<?> clazz = AnyDoorClassUtil.forName(anyDoorRunDto.getClassName());
+            Class<?> clazz = findTargetClass(inst, anyDoorRunDto.getClassName());
             Method method = AnyDoorClassUtil.getMethod(clazz, anyDoorRunDto.getMethodName(), anyDoorRunDto.getParameterTypes());
             Object instance = AnyDoorVmToolUtils.getInstance(clazz, !Modifier.isPublic(method.getModifiers()));
             
@@ -155,6 +159,101 @@ public class AnyDoorAttach {
         }
     }
     
+    public static Class<?> findTargetClass(Instrumentation inst, String className) {
+        if (className == null || className.isEmpty()) {
+            throw new IllegalArgumentException("className is empty");
+        }
+        List<Class<?>> matchedClasses = new ArrayList<>();
+        for (Class<?> loadedClass : inst.getAllLoadedClasses()) {
+            if (loadedClass.getName().equals(className)) {
+                matchedClasses.add(loadedClass);
+            }
+        }
+        if (matchedClasses.size() == 1) {
+            return matchedClasses.get(0);
+        }
+        if (matchedClasses.size() > 1) {
+            for (Class<?> candidate : matchedClasses) {
+                ClassLoader cl = candidate.getClassLoader();
+                if (cl != null && cl.getClass().getName().contains("WebappClassLoader") && isClassLoaderActive(cl)) {
+                    return candidate;
+                }
+            }
+            for (Class<?> candidate : matchedClasses) {
+                if (isClassLoaderActive(candidate.getClassLoader())) {
+                    return candidate;
+                }
+            }
+            return matchedClasses.get(matchedClasses.size() - 1);
+        }
+
+        // 未加载的类（例如懒加载类或 JRebel 新编译的类），尝试通过当前加载器及已存在的 WebappClassLoader 加载
+        Class<?> loaded = tryLoadClass(className, AnyDoorAttach.class.getClassLoader());
+        if (loaded != null) {
+            return loaded;
+        }
+
+        Set<ClassLoader> webappLoaders = new LinkedHashSet<>();
+        Set<ClassLoader> otherLoaders = new LinkedHashSet<>();
+        for (Class<?> loadedClass : inst.getAllLoadedClasses()) {
+            ClassLoader cl = loadedClass.getClassLoader();
+            if (cl == null || cl == AnyDoorAttach.class.getClassLoader()) {
+                continue;
+            }
+            String clName = cl.getClass().getName();
+            if (clName.contains("AnyDoorClassloader")) {
+                continue;
+            }
+            if (clName.contains("WebappClassLoader")) {
+                if (isClassLoaderActive(cl)) {
+                    webappLoaders.add(cl);
+                }
+            } else if (!clName.contains("ExtClassLoader") && !clName.contains("PlatformClassLoader")) {
+                otherLoaders.add(cl);
+            }
+        }
+        for (ClassLoader cl : webappLoaders) {
+            loaded = tryLoadClass(className, cl);
+            if (loaded != null) {
+                return loaded;
+            }
+        }
+        for (ClassLoader cl : otherLoaders) {
+            loaded = tryLoadClass(className, cl);
+            if (loaded != null) {
+                return loaded;
+            }
+        }
+        throw new IllegalArgumentException("not found class. className:" + className);
+    }
+
+    private static Class<?> tryLoadClass(String className, ClassLoader classLoader) {
+        if (classLoader == null) {
+            return null;
+        }
+        try {
+            return Class.forName(className, false, classLoader);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static boolean isClassLoaderActive(ClassLoader cl) {
+        if (cl == null) {
+            return true;
+        }
+        try {
+            Method getStateName = cl.getClass().getMethod("getStateName");
+            Object stateName = getStateName.invoke(cl);
+            if (stateName != null) {
+                String s = stateName.toString();
+                return !"STOPPED".equalsIgnoreCase(s) && !"DESTROYED".equalsIgnoreCase(s) && !"STOPPING".equalsIgnoreCase(s);
+            }
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
     public static Class<?> searchClass(Instrumentation inst, String className) {
         Class<?> targetClass = null;
         for (Class<?> loadedClass : inst.getAllLoadedClasses()) {

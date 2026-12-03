@@ -40,11 +40,18 @@ public class AnyDoorClassUtil {
     }
     
     public static Class<?> forName(String className) {
+        return forName(className, null);
+    }
+
+    public static Class<?> forName(String className, ClassLoader classLoader) {
         Class<?> clazz = PRIMITIVE_TYPE_MAP.get(className);
         if (clazz != null) {
             return clazz;
         }
         try {
+            if (classLoader != null) {
+                return Class.forName(className, false, classLoader);
+            }
             return Class.forName(className);
         } catch (Exception e) {
             System.err.println("not found class. className:" + className);
@@ -65,7 +72,9 @@ public class AnyDoorClassUtil {
         } else if (methods.size() == 1) {
             method = methods.get(0);
         } else {
-            Optional<Class<?>[]> classes = Optional.ofNullable(parameterTypes).map(item -> item.stream().map(AnyDoorClassUtil::forName).toArray(Class[]::new));
+            ClassLoader classLoader = clazz.getClassLoader();
+            Optional<Class<?>[]> classes = Optional.ofNullable(parameterTypes)
+                    .map(item -> item.stream().map(typeName -> forName(typeName, classLoader)).toArray(Class[]::new));
             try {
                 method = clazz.getDeclaredMethod(methodName, classes.orElse(null));
             } catch (NoSuchMethodException e) {

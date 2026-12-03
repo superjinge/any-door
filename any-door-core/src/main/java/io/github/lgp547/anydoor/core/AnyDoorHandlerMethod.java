@@ -111,26 +111,47 @@ public class AnyDoorHandlerMethod extends HandlerMethod {
     }
     
     public Object doInvoke(Runnable startRun, Object[] args) {
-        try {
-            startRun.run();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        ClassLoader originClassLoader = Thread.currentThread().getContextClassLoader();
         Object bean = getBean();
-        if (bean instanceof Proxy) {
-            InvocationHandler invocationHandler = Proxy.getInvocationHandler(bean);
+        ClassLoader targetClassLoader = getMethod().getDeclaringClass().getClassLoader();
+        if (targetClassLoader == null) {
+            targetClassLoader = bean.getClass().getClassLoader();
+        }
+        try {
+            if (targetClassLoader != null) {
+                Thread.currentThread().setContextClassLoader(targetClassLoader);
+            }
             try {
-                if (invocationHandler instanceof AopProxy) {
-                    return invocationHandler.invoke(bean, getBridgedMethod(), args);
-                }
-            } catch (Throwable e) {
+                startRun.run();
+            } catch (Exception e) {
                 e.printStackTrace();
             }
-        }
-        try {
-            return getBridgedMethod().invoke(bean, args);
-        } catch (IllegalAccessException | InvocationTargetException e) {
-            throw new RuntimeException(e);
+            if (bean instanceof Proxy) {
+                InvocationHandler invocationHandler = Proxy.getInvocationHandler(bean);
+                try {
+                    if (invocationHandler instanceof AopProxy) {
+                        return invocationHandler.invoke(bean, getBridgedMethod(), args);
+                    }
+                } catch (Throwable e) {
+                    e.printStackTrace();
+                }
+                if (!getBridgedMethod().getDeclaringClass().isInstance(bean)) {
+                    try {
+                        Method proxyMethod = bean.getClass().getMethod(getBridgedMethod().getName(), getBridgedMethod().getParameterTypes());
+                        return proxyMethod.invoke(bean, args);
+                    } catch (NoSuchMethodException ignored) {
+                    } catch (IllegalAccessException | InvocationTargetException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            }
+            try {
+                return getBridgedMethod().invoke(bean, args);
+            } catch (IllegalAccessException | InvocationTargetException e) {
+                throw new RuntimeException(e);
+            }
+        } finally {
+            Thread.currentThread().setContextClassLoader(originClassLoader);
         }
     }
     
